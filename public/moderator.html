@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quiz Moderator</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body class="moderator-body">
+  <main class="moderator-stage">
+
+    <!-- Add this inside your <main class="moderator-stage"> -->
+<div class="logo-container">
+  <img src="./logo1.png" alt="Logo 1"  class="moderator-logo">
+  <img src="./logo2-1.png" alt="Logo 2" class="moderator-logo logo-2nd">
+</div>
+    <section class=" stage-card" id="roundMenuScreen">
+      <div class="round-icon-grid" id="roundIconGrid"></div>
+      <div class="stage-footer centered-actions top-gap">
+        <button class="danger-btn" id="resetGameBtn">Reset Game</button>
+      </div>
+    </section>
+
+    <section class="card stage-card hidden" id="rulesScreen">
+      <div class="stage-header compact-header">
+        <div>
+          <h1 id="rulesRoundTitle">Round 1</h1>
+        </div>
+        <div class="round-icon-large" id="rulesRoundIcon">①</div>
+      </div>
+
+      <div class="rules-box">
+        <h2>Rules</h2>
+        <ul id="rulesList"></ul>
+      </div>
+
+      <div class="stage-footer">
+        <button class="secondary-btn" id="backToRoundsBtn">Back</button>
+        <button class="primary-btn" id="startRoundBtn">Start</button>
+      </div>
+    </section>
+
+    <section class="card stage-card hidden" id="questionScreen">
+      <div class="question-top-row">
+        <div>
+          <div class="round-meta-large" id="modRoundMeta">Round 1 • Question 1</div>
+        </div>
+        <div class="timer-panel">
+          <div class="timer-badge big-timer"><span>Timer</span><strong id="modTimer">30</strong></div>
+          <div class="timer-controls below-timer">
+            <button class="secondary-btn" id="startTimerBtn">Start Timer</button>
+            <button class="secondary-btn" id="pauseTimerBtn">Pause</button>
+            <button class="secondary-btn" id="resetTimerBtn">Reset</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="question-card stage-question-card dark-orange-card">
+        <h1 id="modQuestionText">Question will appear here</h1>
+       <div class="options-grid" id="modOptionsGrid">
+  <div class="option-card" data-option="A">Option A</div>
+  <div class="option-card" data-option="B">Option B</div>
+  <div class="option-card" data-option="C">Option C</div>
+  <div class="option-card" data-option="D">Option D</div>
+</div>
+      </div>
+
+      <div class="stage-footer">
+        <button class="secondary-btn" id="prevQuestionBtn">Previous</button>
+        <button class="primary-btn" id="nextQuestionBtn">Next</button>
+      </div>
+    </section>
+
+    <section class="card stage-card hidden" id="scenarioScreen">
+      <div class="stage-header compact-header">
+        <div>
+          <h1 id="scenarioTitle">Scenario</h1>
+        </div>
+      </div>
+
+      <div class="scenario-box" id="scenarioText"></div>
+
+      <div class="stage-footer">
+        <button class="secondary-btn" id="scenarioBackBtn">Back</button>
+        <button class="primary-btn" id="scenarioStartBtn">Start Scenario Questions</button>
+      </div>
+    </section>
+
+    <section class="card stage-card hidden" id="resultScreen">
+      <div class="stage-header compact-header">
+        <div>
+          <h1 id="resultTitle">Top 10 Teams</h1>
+        </div>
+        <div class="small" id="answeredCount">Answered: 0</div>
+      </div>
+
+      <div class="leaderboard big-board" id="top10Board"></div>
+
+      <div class="stage-footer">
+        <button class="secondary-btn" id="showFinalBtn">All Teams</button>
+        <button class="primary-btn" id="resultBackToRoundsBtn">Main Screen</button>
+      </div>
+    </section>
+
+    <section class="card stage-card hidden" id="finalScreen">
+      <div class="stage-header compact-header">
+        <div>
+          <h1 id="allTeamsTitle">All Teams</h1>
+        </div>
+      </div>
+
+      <div class="leaderboard leaderboard-all big-board" id="allTeamsBoard"></div>
+
+      <div class="stage-footer centered-actions">
+        <button class="primary-btn" id="finalBackToRoundsBtn">Main Screen</button>
+      </div>
+    </section>
+  </main>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+
+    const screens = {
+      'round-menu': document.getElementById('roundMenuScreen'),
+      rules: document.getElementById('rulesScreen'),
+      question: document.getElementById('questionScreen'),
+      scenario: document.getElementById('scenarioScreen'),
+      result: document.getElementById('resultScreen'),
+      final: document.getElementById('finalScreen'),
+    };
+
+    const roundIconGrid = document.getElementById('roundIconGrid');
+    const rulesRoundTitle = document.getElementById('rulesRoundTitle');
+    const rulesRoundIcon = document.getElementById('rulesRoundIcon');
+    const rulesList = document.getElementById('rulesList');
+    const modRoundMeta = document.getElementById('modRoundMeta');
+    const modQuestionText = document.getElementById('modQuestionText');
+    const modOptionsGrid = document.getElementById('modOptionsGrid');
+    const modTimer = document.getElementById('modTimer');
+    const scenarioTitle = document.getElementById('scenarioTitle');
+    const scenarioText = document.getElementById('scenarioText');
+    const top10Board = document.getElementById('top10Board');
+    const allTeamsBoard = document.getElementById('allTeamsBoard');
+    const answeredCount = document.getElementById('answeredCount');
+    const resultTitle = document.getElementById('resultTitle');
+    const allTeamsTitle = document.getElementById('allTeamsTitle');
+
+function displayTeamName(name) {
+  return String(name || '').replace(/^Team\s+\d+\s+[—-]\s*/, '').trim();
+}
+    function sendAction(type) {
+      socket.emit('moderator:action', { type });
+    }
+
+    function showScreen(screen) {
+      Object.values(screens).forEach((el) => el.classList.add('hidden'));
+      (screens[screen] || screens['round-menu']).classList.remove('hidden');
+    }
+
+    function renderRoundIcons(update) {
+      roundIconGrid.innerHTML = (update.rounds || []).map((round, index) => `
+        <button class="round-icon-card" data-round-index="${index}">
+          <div class="round-icon-mark">${round.icon || index + 1}</div>
+          <div class="round-icon-title">${round.title}</div>
+        </button>
+      `).join('');
+
+      roundIconGrid.querySelectorAll('.round-icon-card').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          socket.emit('moderator:open-round', { roundIndex: Number(btn.dataset.roundIndex) });
+        });
+      });
+    }
+
+    function renderRules(update) {
+      const round = update.currentRound;
+      if (!round) return;
+      rulesRoundTitle.textContent = round.title;
+      rulesRoundIcon.textContent = round.icon || (update.gameState.roundIndex + 1);
+      rulesList.innerHTML = (round.rules || []).map(rule => `<li>${rule}</li>`).join('');
+    }
+
+    function renderQuestion(update) {
+      const { gameState, question } = update;
+      modTimer.textContent = gameState.timer;
+      modRoundMeta.textContent = `Round ${gameState.roundIndex + 1} • Question ${gameState.questionIndex + 1}`;
+      modQuestionText.textContent = question ? question.question : 'Question will appear here';
+      modOptionsGrid.innerHTML = question
+        ? question.options.map((option) => `<div class="option-card-static">${option}</div>`).join('')
+        : '';
+    }
+
+    function renderScenario(update) {
+      const scenario = update.currentRound?.scenario;
+      scenarioTitle.textContent = scenario?.title || 'Scenario';
+      scenarioText.innerHTML = (scenario?.text || '').replace(/\n/g, '<br>');
+    }
+
+    function renderLeaderboard(container, items) {
+      container.innerHTML = items.map((item) => `
+        <div class="leader-row ${item.connected ? 'connected' : ''}">
+          <span class="leader-rank">#${item.rank}</span>
+      <span class="leader-name">${displayTeamName(item.name)}</span>
+          <span class="leader-score">${item.score}</span>
+        </div>
+      `).join('');
+    }
+
+    function render(update) {
+      renderRoundIcons(update);
+      renderRules(update);
+      renderQuestion(update);
+      renderScenario(update);
+      renderLeaderboard(top10Board, (update.leaderboard || []).slice(0, 10));
+      renderLeaderboard(allTeamsBoard, update.leaderboard || []);
+      answeredCount.textContent = `Answered: ${update.gameState.answeredTeams.length}`;
+      resultTitle.textContent = `${update.currentRound?.title || 'Round'} • Top 10 Teams`;
+      allTeamsTitle.textContent = `All Teams (${(update.leaderboard || []).length})`;
+      showScreen(update.gameState.currentScreen);
+    }
+
+    socket.on('connect', () => socket.emit('moderator:join'));
+    socket.on('moderator:update', render);
+
+    document.getElementById('resetGameBtn').addEventListener('click', () => {
+      if (confirm('Reset all scores?')) sendAction('reset-game');
+    });
+    document.getElementById('backToRoundsBtn').addEventListener('click', () => sendAction('show-round-menu'));
+    document.getElementById('startRoundBtn').addEventListener('click', () => sendAction('start-round'));
+    document.getElementById('startTimerBtn').addEventListener('click', () => sendAction('start-timer'));
+    document.getElementById('pauseTimerBtn').addEventListener('click', () => sendAction('pause-timer'));
+    document.getElementById('resetTimerBtn').addEventListener('click', () => sendAction('reset-timer'));
+    document.getElementById('prevQuestionBtn').addEventListener('click', () => sendAction('prev-step'));
+    document.getElementById('nextQuestionBtn').addEventListener('click', () => sendAction('next-step'));
+    document.getElementById('scenarioBackBtn').addEventListener('click', () => sendAction('prev-step'));
+    document.getElementById('scenarioStartBtn').addEventListener('click', () => sendAction('start-scenario'));
+    document.getElementById('showFinalBtn').addEventListener('click', () => sendAction('show-final'));
+    document.getElementById('resultBackToRoundsBtn').addEventListener('click', () => sendAction('show-round-menu'));
+    document.getElementById('finalBackToRoundsBtn').addEventListener('click', () => sendAction('show-round-menu'));
+
+  </script>
+</body>
+</html>
